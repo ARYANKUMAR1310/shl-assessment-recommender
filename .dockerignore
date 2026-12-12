@@ -1,7 +1,9 @@
 .env
-.git
 .venv
 venv
 __pycache__
 *.pyc
-.validate_logs
+.git
+.gitignore
+sample_cases
+build_app.py
