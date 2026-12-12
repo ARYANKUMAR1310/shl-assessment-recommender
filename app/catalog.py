@@ -155,28 +155,35 @@ class SHLCatalog:
         return merged
 
     def find_mentioned_items(self, text: str, limit: int = 8) -> list[dict[str, Any]]:
-        text_lower = text.lower()
-        tokens = {
-            t for t in re.findall(r"[a-z0-9]+", text_lower)
-            if len(t) >= 3 and t not in DOMAIN_STOPWORDS
-        }
-        scored: list[tuple[int, dict[str, Any]]] = []
+        from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+        tl = text.lower()
+        stop = set(ENGLISH_STOP_WORDS) | DOMAIN_STOPWORDS
+        toks = {t for t in re.findall(r'[a-z0-9]+', tl) if len(t) >= 3 and t not in stop}
+        if not toks:
+            return []
+        scored = []
         for item in self.items:
-            name_lower = item["name"].lower()
-            score = 0
-            name_words = set(re.findall(r'[a-z0-9]+', name_lower))
-            if name_lower in text_lower:
-                score += 25
-            for tok in tokens:
-                if tok in name_words:
-                    score += 12 if any(ch.isdigit() for ch in tok) else 5
-                elif tok in name_lower:
-                    score += 2
-            score -= len(name_words - tokens)
-            if score > 0:
-                scored.append((score, item))
+            nl = item['name'].lower()
+            dl = item['description'].lower()
+            nw = set(re.findall(r'[a-z0-9]+', nl))
+            sc = 45 if nl in tl else 0
+            for t in toks:
+                if t == 'opq' and 'opq32r' in nw:
+                    sc += 40
+                elif t in nw:
+                    sc += 25
+                elif f'({t})' in dl:
+                    sc += 35
+                elif any(w.startswith(t) for w in nw):
+                    sc += 15
+            if sc > 0:
+                if 'report' not in toks and 'report' in nw:
+                    sc -= 15
+                if 'profile' not in toks and 'profile' in nw:
+                    sc -= 12
+                sc -= len(nw - toks)
+                scored.append((sc, item))
         scored.sort(key=lambda x: x[0], reverse=True)
-        return [item for _, item in scored[:limit]]
-
+        return [it for _, it in scored[:limit]]
 
 catalog = SHLCatalog()
